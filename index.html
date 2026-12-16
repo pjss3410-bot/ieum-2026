@@ -5,21 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>IEUM 이음</title>
 <meta name="claude:search" content="IEUM 이음은 한 사람과의 관계를 이야기하면 그 이야기가 실과 직물로 짜이는 인터랙티브 웹 경험입니다. 질문에 답하면 두 사람의 실이 베틀에서 한 단씩 짜이고, 바다·별·눈물 같은 단어에 따라 무늬가 바뀝니다. 어두운 공간에 빛나는 실, 반딧불이, 완성된 직물을 전시처럼 보여 주는 화면으로 이루어져 있습니다. 관계 기록, 인터랙티브 스토리텔링, 직조 시각화 작품입니다.">
-<meta name="description" content="이음은 사람과 사람의 관계를 보험 해 드립니다. 한 사람과의 관계가, 한 장의 직조물이 됩니다.">
+<meta name="description" content="관계는 촘촘히 엮이기도, 느슨해지기도 합니다. 그 사이에는 함께 지나온 시간만큼의 실이 있습니다. 이음은 그 실을 엮어 천으로 남기고, 지켜 드립니다.">
 <meta name="theme-color" content="#0B0A09">
+<script>try { if (localStorage.getItem('ieum.theme') === 'light') document.documentElement.classList.add('light'); } catch (e) {}</script>
 <link rel="icon" href="img/ieum-logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+KR:wght@300;400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+KR:wght@300;400;500;600&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="css/ieum.css">
+<link rel="stylesheet" href="css/ieum.css?v=143">
+<link rel="stylesheet" href="css/brand.css?v=143">
 </head>
-<body>
+<body class="opening">
+<div id="app">
 <canvas id="stage" aria-hidden="true"></canvas>
 
 <!-- 08 마주하기 · 전시된 한 점의 직물 -->
 <div id="pieceStage" hidden>
   <div id="pieceShadow"></div>
+  <canvas id="cloth" aria-hidden="true"></canvas>
   <div id="pieceTilt">
     <canvas id="piece" aria-label="완성된 직물"></canvas>
     <div id="pieceHi"></div>
@@ -27,6 +31,7 @@
   </div>
 </div>
 <div id="annots" aria-label="장별 돌아보기"></div>
+<div id="marks" aria-label="이야기가 남은 자리"></div>
 
 <canvas id="fx" aria-hidden="true"></canvas>
 
@@ -43,17 +48,30 @@
   <div class="br" id="hudRow"></div>
 </header>
 
+<!-- 오른쪽 위 버튼: 홈 · 음악 · 라이트 모드 (00 공통) -->
+<button type="button" id="home" class="orb corner" aria-label="홈으로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 11.2 12 4.8l7.5 6.4M6.6 9.6v9.9h3.9v-5.2h3v5.2h3.9V9.6"/></svg></button>
+<button type="button" id="music" class="orb corner" aria-label="음악" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="note"><path d="M9.5 17.2V6.6l9-1.9v10.4"/><circle cx="7.3" cy="17.2" r="2.2"/><circle cx="16.3" cy="15.1" r="2.2"/></g><path class="slash" d="M4.5 19.5 19.5 4.5"/></svg></button>
+<!-- 라이트 모드 · 다크 모드 전환 -->
+<button type="button" id="theme" role="switch" aria-checked="false" aria-label="라이트 모드">
+  <svg viewBox="0 0 172 78" aria-hidden="true">
+    <rect class="track" x="3" y="3" width="166" height="72" rx="36"/>
+    <g class="sun"><circle cx="131" cy="39" r="11.5"/><path d="M131 20.5v-8M140.3 23l4-6.9M147 29.8l6.9-4M149.500 39h8M147 48.300l6.900 4M140.300 55l4 6.900M131 57.500v8M121.700 55l-4 6.900M115 48.300l-6.900 4M112.500 39h-8M115 29.800l-6.900-4M121.700 23l-4-6.900"/></g>
+    <g class="moon"><path d="M31.500 20.500A22.500 22.500 0 1 0 64.500 45.500A22.500 22.500 0 0 1 31.500 20.500Z"/></g>
+    <g class="stars"><path d="M40 13.500q1 6 6 7q-5 1-6 7q-1-6-6-7q5-1 6-7Z"/><path d="M80 29.500q.8 4.700 4.700 5.500q-3.900.8-4.700 5.500q-.8-4.700-4.700-5.500q3.900-.8 4.700-5.500Z"/><path d="M64.500 25.500q.5 3 3 3.500q-2.500.5-3 3.500q-.5-3-3-3.500q2.500-.5 3-3.500Z"/><path d="M48.500 32q.5 3 3 3.500q-2.500.5-3 3.500q-.5-3-3-3.500q2.500-.5 3-3.500Z"/><path d="M70 53q.5 3 3 3.500q-2.500.5-3 3.500q-.5-3-3-3.500q2.500-.5 3-3.500Z"/></g>
+    <circle class="knob" cx="39" cy="39" r="25.500"/>
+  </svg>
+</button>
+
 <!-- 01 오프닝 -->
 <div class="layer" id="opening">
   <div id="pct">000</div>
   <img id="logoMark" src="img/ieum-logo.png" alt="">
-  <span id="logoWord">IEUM</span>
+  <span id="logoWordClip"><span id="logoWord">IEUM</span></span>
 </div>
 
 <!-- 02 소개 -->
 <div class="layer" id="introText">
-  <p id="intro1"></p>
-  <p id="intro2"></p>
+  <p id="introLine"></p>
 </div>
 
 <!-- 질문 (관계조율사의 빛이 지나간 자리부터 맺힘) -->
@@ -66,35 +84,58 @@
 <form id="bar" class="hidden" autocomplete="off">
   <span class="rule" aria-hidden="true"></span>
   <input id="answer" type="text" enterkeyhint="send" aria-label="답하기" spellcheck="false">
+  <button type="button" id="play" class="orb" aria-label="시나리오 감상하기"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="p" d="M8.500 6.200v11.600L18 12Z"/><path class="h" d="M9 7v10M15 7v10"/></svg><span>시나리오 감상하기</span></button>
+  <button type="button" id="mic" class="orb" aria-label="말로 들려주기" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500a2.700 2.700 0 0 1 2.700 2.700v5a2.700 2.700 0 0 1-5.400 0v-5A2.700 2.700 0 0 1 12 3.500ZM6.500 11a5.500 5.500 0 0 0 11 0M12 16.500v4M9 20.500h6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></button>
   <button type="submit" id="send" class="orb" aria-label="보내기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6.5 18.5 12 13 17.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button>
   <button type="button" id="skein" class="orb" aria-label="보조 옵션 열기" aria-expanded="false">
-    <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="8.5" fill="none" stroke="currentColor" stroke-width="1"/><path d="M8.5 13c5 2 10 2 15 0M8 17.5c5.5 2.2 11 2.2 16 0M11 22c3.5 1.4 6.5 1.4 10 0M12.5 9c2.8 5.5 2.8 11 0 14.4M19.5 8.8c-2.4 5.2-2.4 11 0 14.6" fill="none" stroke="currentColor" stroke-width=".8"/></svg>
+    <svg viewBox="0 0 256 256" aria-hidden="true"><!-- Phosphor Icons "yarn" (light), MIT --><path fill="currentColor" d="M232 218h-56a102 102 0 1 0-48 12h104a6 6 0 1 0 0-12M128 38a89.53 89.53 0 0 1 48.24 14a220 220 0 0 0-32.19 17.19A220.4 220.4 0 0 0 93.2 45a89.65 89.65 0 0 1 34.8-7M78.2 53.07a208.6 208.6 0 0 1 55.09 23.57a224 224 0 0 0-22.84 19.16a180 180 0 0 0-56.22-19.3A90.9 90.9 0 0 1 78.2 53.07M47.58 87.62a168.1 168.1 0 0 1 54.07 17.11A223 223 0 0 0 83.42 127A140.4 140.4 0 0 0 39 114.79a89.5 89.5 0 0 1 8.58-27.17m7.53 93.11A89.5 89.5 0 0 1 38 128v-1.25a128.5 128.5 0 0 1 38.6 10.33a220.5 220.5 0 0 0-21.49 43.65m9 10.64A211.27 211.27 0 0 1 187.39 60.44a90.6 90.6 0 0 1 18.76 23A181.86 181.86 0 0 0 88.22 208.71a90.4 90.4 0 0 1-24.07-17.34Zm63 26.62a89.7 89.7 0 0 1-27.75-4.65a169.86 169.86 0 0 1 112-119a89.1 89.1 0 0 1 6.34 27.41A142.57 142.57 0 0 0 127.15 218Zm90.62-83.53a90.15 90.15 0 0 1-77.88 82.75a130.62 130.62 0 0 1 77.92-82.75Z"/></svg>
   </button>
 </form>
 <p id="notice" class="hidden"></p>
 
 <!-- 07 실뭉치 -->
 <div id="skeinMenu" class="glass" role="menu" aria-label="보조 옵션">
-  <button role="menuitem" data-opt="pattern"><i>01</i><span>무늬</span><em>지금부터 다른 무늬로 짜요</em></button>
+  <button role="menuitem" data-opt="pattern"><i>01</i><span>무늬</span><em>마음에 드는 무늬로 이어서 짜요</em></button>
   <button role="menuitem" data-opt="color"><i>02</i><span>실 색</span><em>실의 색을 바꿔요</em></button>
   <button role="menuitem" data-opt="sofar"><i>03</i><span>지금까지</span><em>들려준 이야기를 돌아봐요</em></button>
   <button role="menuitem" data-opt="alt"><i>04</i><span>다른 질문</span><em>다른 질문으로 바꿔요</em></button>
 </div>
 <div id="sheet" class="glass" role="dialog" aria-modal="false" hidden></div>
+<!-- 11 무늬 라이브러리 -->
+<div id="lib" class="glass" role="dialog" aria-label="무늬 라이브러리" hidden></div>
 
 <!-- 08 마주하기 -->
 <aside id="panel" class="glass" role="dialog" aria-label="돌아보기" hidden></aside>
 <section id="summary" hidden></section>
 <div id="hint" class="hidden"></div>
+<div id="clothTip" class="hidden"></div>
+<!-- 13 다른 직조물 둘러보기 -->
+<div id="ring" role="region" aria-label="다른 직조물 둘러보기" hidden></div>
+
 <div id="toast" class="glass" role="status"></div>
 
 <div id="grain" aria-hidden="true"></div>
 <div id="vignette" aria-hidden="true"></div>
+</div>
 
 <noscript><p class="nojs">이음은 자바스크립트가 켜진 브라우저에서 볼 수 있어요.</p></noscript>
 
-<script src="js/data.js"></script>
-<script src="js/scene.js"></script>
-<script src="js/app.js"></script>
+<script src="js/data.js?v=143"></script>
+<script src="js/colors.js?v=143"></script>
+<script src="js/react.js?v=143"></script>
+<script src="js/scene.js?v=143"></script>
+<script src="js/cloth.js?v=143"></script>
+<script src="js/echo.js?v=143"></script>
+<script src="js/mic.js?v=143"></script>
+<script src="js/weaves.js?v=143"></script>
+<script src="js/weave-cells.js?v=143" async></script>
+<script src="js/library.js?v=143"></script>
+<script src="js/ring-data.js?v=143"></script>
+<script src="js/ring-meta.js?v=143"></script>
+<script src="js/ring.js?v=143"></script>
+<script src="js/sound.js?v=143"></script>
+<script src="js/app.js?v=143"></script>
+<script src="js/brand-lib.js?v=143"></script>
+<script src="js/brand.js?v=143"></script>
 </body>
 </html>
