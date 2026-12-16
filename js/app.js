@@ -293,6 +293,15 @@
       };
       tick();
     });
+    // (v145) 브라우저가 아직 소리를 막아 둔 처음 방문이면 100에서 멈추고 원 아래 안내 → 화면을 누르면 소리와 함께 원이 풀림 (이미 허락된 경우 · 음악을 꺼 둔 경우는 기다리지 않음)
+    if (SND.on && !SND.live) {
+      const hint = document.getElementById('tapHint');
+      hint.style.left = O.cx + 'px'; hint.style.top = O.cy + O.Rmax + (S.mobile ? 26 : 34) + 'px';
+      hint.classList.add('on'); document.body.classList.add('tapwait');
+      await SND.unlock();
+      document.body.classList.remove('tapwait'); hint.classList.remove('on'); hint.classList.add('gone');
+      await wait(260);
+    }
     // ② 100이 되면 숫자는 흐려지며 사라지고, 원은 다 커진 크기의 2/3로 살짝 작아졌다가 다시 그 크기로 돌아옴
     E.pct.classList.add('done');
     await wait(120);

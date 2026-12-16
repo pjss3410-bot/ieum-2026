@@ -31,7 +31,7 @@
   };
   let on = true, vol = 0.7; try { on = localStorage.getItem('ieum.music') !== 'off'; const v = parseFloat(localStorage.getItem('ieum.vol')); if (v >= 0 && v <= 1) vol = v; } catch (e) {}
   let ctx = null; try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
-  if (!ctx) { I.sound = { on, vol, set() {}, volume() {}, scene() {}, duck() {}, fx() {}, weave() {}, pass() {}, rub() {}, swell: () => () => {} }; return; }
+  if (!ctx) { I.sound = { on, vol, live: true, heard: true, unlock: () => Promise.resolve(), set() {},volume() {}, scene() {}, duck() {}, fx() {}, weave() {}, pass() {}, rub() {}, swell: () => () => {} }; return; }
   const now = () => ctx.currentTime;
   // 효과음은 모두 한 공간을 지나감: 높은 음을 한 번 더 둥글게 깎고, 넓은 잔향을 옅게 입히고, 튀는 소리는 눌러 서로 한 결로 들리게 (헤드셋에서도 정신없지 않게)
   const fxBus = ctx.createGain(); fxBus.gain.value = on ? 1 : 0; const fxTone = ctx.createBiquadFilter(); fxTone.type = 'lowpass'; fxTone.frequency.value = 5000; fxTone.Q.value = 0.4;
@@ -124,7 +124,9 @@
   }
   let sheenK = 0;
   I.sound = {
-    get on() { return on; }, get vol() { return vol; }, get heard() { return playing && !!cur && performance.now() - started > 600; }, // 음악이 실제로 들리기 시작했는지 (음악 버튼이 첫 손길에 꺼 버리지 않게)
+    get on() { return on; }, get vol() { return vol; }, get live() { return ctx.state === 'running'; }, // 브라우저가 소리를 허락했는지
+    unlock: () => new Promise((res) => { const f = () => { if (ctx.state !== 'running') return; ctx.removeEventListener('statechange', f); res(); }; ctx.addEventListener('statechange', f); f(); }), // 소리가 허락되는 순간(첫 손길) 풀림
+    get heard() { return playing && !!cur && performance.now() - started > 600; }, // 음악이 실제로 들리기 시작했는지 (음악 버튼이 첫 손길에 꺼 버리지 않게)
     set(v) { // 켜고 끌 때 모두 천천히(켤 때 2.4초 · 끌 때 0.6초). 버튼 소리는 내지 않음
       on = !!v; try { localStorage.setItem('ieum.music', on ? 'on' : 'off'); } catch (e) {}
       fxBus.gain.setTargetAtTime(on ? 1 : 0, now(), 0.15); wake(); level(on ? 2.4 : 0.6);
