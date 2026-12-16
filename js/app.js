@@ -1557,7 +1557,7 @@
   // 홈 · 음악 (00 공통 · 오른쪽 위). 홈 화면이 생기면 I.onHome으로 연결. 음악은 처음엔 켜짐, 끄고 켤 때 0.6초 페이드, 고른 상태는 이 브라우저에 남음
   const SND = I.sound, musicBtn = $('#music');
   const showMusic = () => { musicBtn.setAttribute('aria-pressed', SND.on); musicBtn.title = SND.on ? '음악 끄기' : '음악 켜기'; };
-  musicBtn.addEventListener('click', () => { SND.set(!SND.on); showMusic(); }); showMusic(); // 켜고 끌 때는 버튼 소리 없이, 음악만 천천히
+  musicBtn.addEventListener('click', () => { SND.set(SND.on && !SND.heard ? true : !SND.on); showMusic(); }); /* 아직 음악이 들리기 전에 누르면(브라우저가 소리를 막아 둔 경우) 끄지 않고 켬 */ showMusic(); // 켜고 끌 때는 버튼 소리 없이, 음악만 천천히
   // 음악 버튼에 마우스를 올리면 아래에 음량 바. 조절하고 손을 떼면(버튼과 바에서 벗어나면) 천천히 사라짐
   const volBox = document.createElement('div'); volBox.id = 'vol'; volBox.innerHTML = '<input type="range" min="0" max="100" step="1" aria-label="배경 음악 음량">'; document.getElementById('app').appendChild(volBox);
   const volIn = volBox.querySelector('input'), paintVol = () => { volIn.value = Math.round(SND.vol * 100); volBox.style.setProperty('--v', volIn.value + '%'); }; paintVol();

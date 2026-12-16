@@ -1,8 +1,8 @@
 /* 이음 · 소리 (방향: 몽환 · 별자리. 출처는 audio/CREDITS.md)
-   배경 음악: Scott Buckley 'There is a Place' (CC BY 4.0). 통째로 받아 풀어 둔 뒤, 3초~248초 구간을 6초씩 겹쳐 끊김 없이 되풀이.
+   배경 음악: Scott Buckley 'There is a Place' (CC BY 4.0). 받는 대로 흘려 틀며(v12), 3초~248초 구간을 6초씩 겹쳐 끊김 없이 되풀이.
    낮은 음역은 살짝 덜어(140Hz 아래 -6dB) 무겁거나 어둡게 들리지 않게.
    효과음: Mixkit 효과음(무료 라이선스) · Freesound CC0 천 소리. 모두 배경 음악보다 작게.
-   시작 기준: 페이지가 열리면 곡과 효과음을 미리 받아 풀어 둠 → 브라우저가 소리를 허락하는 순간(대개 첫 클릭 · 첫 키 입력) 바로 페이드 인.
+   시작 기준: 효과음은 미리 받아 풀어 두고, 곡은 브라우저가 소리를 허락하는 순간(대개 첫 클릭 · 첫 키 입력 · 첫 터치) 바로 흘려 틀며 페이드 인.
    오른쪽 위 음악 버튼 하나로 음악과 효과음을 함께 켜고 끔. 버튼에 마우스를 올리면 아래에 음량 바 */
 (() => {
   const I = (window.IEUM = window.IEUM || {});
@@ -44,28 +44,34 @@
   const buf = {}, load = (name, file) => fetch('audio/' + (/\.\w+$/.test(file) ? file : file + '.mp3')).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((d) => (buf[name] = d)).catch(() => null);
   const peak = {}, files = new Set(Object.values(FX).map((x) => x.f).filter((f) => !f.startsWith('amb_'))); // 파일 하나는 한 번만 받아 여러 소리에 씀 (amb_ 파일은 아래에서 따로)
   const loadF = (f) => load(f, f).then((d) => { if (!d) return; const x = d.getChannelData(0), W = Math.round(d.sampleRate * 0.02); let pk = 0, s = 0; for (let i = 0; i < x.length; i++) { s += x[i] * x[i]; if ((i + 1) % W === 0) { pk = Math.max(pk, Math.sqrt(s / W)); s = 0; } } peak[f] = pk || 1; });
-  const songReady = load('song', MUS); files.forEach(loadF); loadF('fx_shuttle'); loadF('amb_twinkle'); loadF('amb_glitter'); // 화면이 열리자마자 미리 받아 둠
+  files.forEach(loadF); loadF('fx_shuttle'); loadF('amb_twinkle'); loadF('amb_glitter'); // 효과음은 화면이 열리자마자 미리 받아 둠
 
-  /* ---- 배경 음악: 구간 끝 6초 전에 다음 회차가 겹쳐 들어오며 부드럽게 이어짐 ---- */
-  let playing = false, scale = 1, timer = 0, segs = [];
-  function seg(when, from, first) {
-    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf.song; s.connect(g); g.connect(low);
-    const end = when + (LOOP[1] - from);
-    if (first) g.gain.setValueAtTime(1, when); else { g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(1, when + XF); }
-    g.gain.setValueAtTime(1, end - XF); g.gain.linearRampToValueAtTime(0, end);
-    s.start(when, from); s.stop(end + 0.05); segs.push(s); s.onended = () => (segs = segs.filter((x) => x !== s));
-    clearTimeout(timer); timer = setTimeout(() => playing && seg(end - XF, LOOP[0]), Math.max(0, (end - XF - now() - 1.5) * 1000)); // 다음 회차를 미리 걸어 둠
+  /* ---- 배경 음악 (v12): 12MB 곡을 통째로 받아 풀 때까지 기다리던 방식 → 받는 대로 흘려 트는 오디오 둘을 번갈아 씀.
+     소리가 허락되는 순간 바로 시작하고, 되풀이 구간 끝 6초 전에 다른 쪽이 3초 지점부터 겹쳐 들어오며 부드럽게 이어짐 ---- */
+  let playing = false, scale = 1, timer = 0, cur = null, started = 0;
+  const decks = [0, 1].map((i) => { const a = new Audio(); a.preload = i ? 'none' : 'auto'; a.src = 'audio/' + MUS + '.mp3'; const g = ctx.createGain(); g.gain.value = 0; ctx.createMediaElementSource(a).connect(g); g.connect(low); return { a, g }; }); // 두 번째는 첫 회차가 끝날 무렵에야 받음 (처음엔 한 번만 내려받게)
+  const ramp = (g, v, t) => { g.gain.cancelScheduledValues(now()); g.gain.setValueAtTime(g.gain.value, now()); g.gain.linearRampToValueAtTime(v, now() + t); };
+  function watch() { // 지금 트는 쪽이 되풀이 구간 끝 6초 전에 닿으면 다른 쪽을 겹쳐 틂
+    clearTimeout(timer); if (!playing || !cur) return;
+    const left = LOOP[1] - cur.a.currentTime;
+    if (left <= XF) {
+      const old = cur, nx = decks[decks[0] === cur ? 1 : 0], fo = Math.max(0.3, left);
+      nx.a.preload = 'auto'; nx.a.currentTime = LOOP[0]; nx.g.gain.setValueAtTime(0, now()); ramp(nx.g, 1, XF); nx.a.play().catch(() => {}); cur = nx;
+      ramp(old.g, 0, fo); setTimeout(() => { if (cur !== old) old.a.pause(); }, fo * 1000 + 200);
+    }
+    timer = setTimeout(watch, 250);
   }
   let dk = 1; // 브랜드 페이지의 영상이 소리를 내며 재생되는 동안 배경 음악을 낮춤 (영상 소리와 겹치지 않게)
   function level(t = 0.6) { const g = mus.gain, v = on ? vol * TOP * scale * dk : 0; g.cancelScheduledValues(now()); g.setValueAtTime(g.value, now()); g.linearRampToValueAtTime(v, now() + t); }
-  function begin() { // 기준점: 소리가 허락된 순간 + 곡이 준비된 순간 중 늦은 쪽
-    if (playing || ctx.state !== 'running' || !buf.song) return; playing = true;
-    seg(now() + 0.05, 0, true); mus.gain.setValueAtTime(0, now()); if (on) level(3.2); // 처음엔 3초에 걸쳐 천천히
+  function begin() { // 소리가 허락되는 순간 바로 (곡은 받는 대로 흘려 틂)
+    if (playing || ctx.state !== 'running') return; playing = true; const d = decks[0];
+    d.a.currentTime = 0; d.g.gain.setValueAtTime(1, now());
+    d.a.play().then(() => { cur = d; started = performance.now(); mus.gain.setValueAtTime(0, now()); if (on) level(3.2); watch(); }, () => { playing = false; }); // 처음엔 3초에 걸쳐 천천히 · 아직 허락 전이면 다음 손길에서 다시
   }
   const wake = () => { if (ctx.state !== 'running') ctx.resume().then(begin, () => {}); else begin(); };
-  ctx.onstatechange = begin; songReady.then(begin); wake(); // 이미 허락된 브라우저(전에 이 사이트에서 소리를 켠 적이 있는 경우 등)는 오프닝부터 바로
-  ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => addEventListener(ev, wake, { capture: true, passive: true }));
-  document.addEventListener('visibilitychange', () => { if (document.hidden) ctx.suspend(); else if (playing) ctx.resume(); }); // 다른 탭으로 가면 쉼
+  ctx.onstatechange = begin; wake(); // 이미 허락된 브라우저(전에 이 사이트에서 소리를 켠 적이 있는 경우 등)는 오프닝부터 바로
+  ['pointerdown', 'mousedown', 'pointerup', 'click', 'keydown', 'touchstart', 'touchend'].forEach((ev) => addEventListener(ev, wake, { capture: true, passive: true })); // 브라우저마다 소리를 허락하는 손길이 달라 모두 받음 (사파리는 touchend · click)
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { ctx.suspend(); decks.forEach((d) => d.a.pause()); } else if (playing) { ctx.resume(); if (cur) cur.a.play().catch(() => {}); } }); // 다른 탭으로 가면 쉼
 
   /* ---- 짜는 동안: 실을 실은 북이 날실 사이를 지나가는 부드러운 천 스침(Freesound CC0 'Shirt Whoosh 1').
      한 단이 짜일 때마다 한 번(0.5초에 한 번까지), 실이 가는 방향을 따라 왼쪽→오른쪽 · 오른쪽→왼쪽으로 번갈아 흐름.
@@ -118,7 +124,7 @@
   }
   let sheenK = 0;
   I.sound = {
-    get on() { return on; }, get vol() { return vol; },
+    get on() { return on; }, get vol() { return vol; }, get heard() { return playing && !!cur && performance.now() - started > 600; }, // 음악이 실제로 들리기 시작했는지 (음악 버튼이 첫 손길에 꺼 버리지 않게)
     set(v) { // 켜고 끌 때 모두 천천히(켤 때 2.4초 · 끌 때 0.6초). 버튼 소리는 내지 않음
       on = !!v; try { localStorage.setItem('ieum.music', on ? 'on' : 'off'); } catch (e) {}
       fxBus.gain.setTargetAtTime(on ? 1 : 0, now(), 0.15); wake(); level(on ? 2.4 : 0.6);
@@ -136,6 +142,6 @@
       if (name === 'warp') { const stop = swell('glitter'); setTimeout(stop, 3600); } // 날실 위로 반짝이는 가루가 옅게 흩날렸다 사라짐
       clearTimeout(pend); play(name, gain);
     },
-    state: () => ({ on, vol, ctx: ctx.state, playing, gain: +mus.gain.value.toFixed(3), segs: segs.length, loaded: Object.keys(buf).length, loom: +loomG.gain.value.toFixed(3), peaks: Object.keys(peak).length }), // 점검용
+    state: () => ({ on, vol, ctx: ctx.state, playing, gain: +mus.gain.value.toFixed(3), deck: decks.indexOf(cur), t: cur ? +cur.a.currentTime.toFixed(1) : 0, loaded: Object.keys(buf).length, loom: +loomG.gain.value.toFixed(3), peaks: Object.keys(peak).length }), // 점검용
   };
 })();
