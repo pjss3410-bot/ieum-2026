@@ -64,7 +64,7 @@
   let dk = 1; // 브랜드 페이지의 영상이 소리를 내며 재생되는 동안 배경 음악을 낮춤 (영상 소리와 겹치지 않게)
   function level(t = 0.6) { const g = mus.gain, v = on ? vol * TOP * scale * dk : 0; g.cancelScheduledValues(now()); g.setValueAtTime(g.value, now()); g.linearRampToValueAtTime(v, now() + t); }
   function begin() { // 소리가 허락되는 순간 바로 (곡은 받는 대로 흘려 틂)
-    if (playing || ctx.state !== 'running') return; playing = true; const d = decks[0];
+    if (playing || ctx.state !== 'running' || window.IEUM_GATE_OPEN) return; playing = true; const d = decks[0]; // 휴대폰 · 태블릿 안내 화면(gate.js)이 떠 있는 동안은 틀지 않음
     d.a.currentTime = 0; d.g.gain.setValueAtTime(1, now());
     d.a.play().then(() => { cur = d; started = performance.now(); mus.gain.setValueAtTime(0, now()); if (on) level(3.2); watch(); }, () => { playing = false; }); // 처음엔 3초에 걸쳐 천천히 · 아직 허락 전이면 다음 손길에서 다시
   }

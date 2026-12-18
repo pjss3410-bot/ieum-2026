@@ -1595,6 +1595,7 @@
   /* ---------- 시작 ---------- */
   E.hud.classList.add('off');
   (async function run() {
+    if (window.IEUM_GATE) await window.IEUM_GATE; // 휴대폰 · 태블릿: 안내 화면(gate.js)에서 '그래도 둘러보기'를 누른 뒤에 오프닝 시작
     await opening();
     await intro();
     await myThread();
